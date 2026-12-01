@@ -16,6 +16,7 @@ export const monthLabel = (key) => {
   const [y, m] = parts(key)
   return new Date(y, m - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
 }
+export const monthStart = (key) => `${key}-01`
 export const monthEnd = (key) => {
   const [y, m] = parts(key)
   return `${key}-${p2(new Date(y, m, 0).getDate())}`

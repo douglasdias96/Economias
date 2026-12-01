@@ -44,3 +44,9 @@ input[type=checkbox]{width:auto}
 .acts{display:flex;gap:2px;justify-content:flex-end}
 .acts button{background:none;border:0;color:var(--pri);font-size:.8rem;padding:6px 4px;cursor:pointer}
 .login{max-width:380px;margin:12vh auto 0;display:grid;gap:12px}.login h1{margin:0}
+
+.day-card{padding-bottom:10px}
+.day-head{display:flex;align-items:center;gap:8px;padding-bottom:8px;border-bottom:1px solid var(--br);font-size:.9rem}
+.badge-today{background:var(--pri);color:var(--priTx);font-size:.7rem;font-weight:700;padding:2px 7px;border-radius:999px}
+.running-bal{line-height:1.2;margin-top:2px}
+.day-foot{margin-top:6px;padding-top:10px;border-top:1px dashed var(--br);font-size:.9rem}
