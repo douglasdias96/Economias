@@ -1,6 +1,20 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { addMonths, today } from '../lib/format'
+import { addDays, addMonths, monthEnd, today } from '../lib/format'
+
+function buildDailyDates(startDate) {
+  const endKey = startDate.slice(0, 7)
+  const lastDay = monthEnd(endKey)
+  const dates = []
+  let i = 0
+  while (true) {
+    const d = addDays(startDate, i)
+    if (d > lastDay) break
+    dates.push(d)
+    i += 1
+  }
+  return dates
+}
 
 export default function TransactionForm({ initial, categories, accounts, onDone }) {
   const editing = Boolean(initial?.id)
@@ -36,6 +50,17 @@ export default function TransactionForm({ initial, categories, accounts, onDone 
         ...base, due_date: f.due_date, paid: f.paid,
         paid_at: f.paid ? initial.paid_at || today() : null
       }).eq('id', initial.id))
+    } else if (f.rec === 'daily_month') {
+      const dates = buildDailyDates(f.due_date)
+      const group_id = dates.length > 1 ? crypto.randomUUID() : null
+      const rows = dates.map((due_date, i) => ({
+        ...base,
+        group_id,
+        due_date,
+        paid: i === 0 && f.paid,
+        paid_at: i === 0 && f.paid ? due_date : null
+      }))
+      ;({ error } = await supabase.from('transactions').insert(rows))
     } else {
       const n = f.rec === 'monthly' ? 12 : f.rec === 'installments' ? Math.max(2, Number(f.count)) : 1
       const group_id = n > 1 ? crypto.randomUUID() : null
@@ -55,6 +80,7 @@ export default function TransactionForm({ initial, categories, accounts, onDone 
   }
 
   const cats = categories.filter((c) => c.type === f.type)
+  const dailyPreviewCount = f.rec === 'daily_month' ? buildDailyDates(f.due_date).length : 0
 
   return (
     <form className="card form" onSubmit={submit}>
@@ -73,7 +99,7 @@ export default function TransactionForm({ initial, categories, accounts, onDone 
           <input type="number" step="0.01" min="0.01" inputMode="decimal"
             value={f.amount} onChange={set('amount')} required />
         </label>
-        <label>{editing ? 'Vencimento' : 'Data (1ª parcela)'}
+        <label>{editing ? 'Vencimento' : 'Data inicial'}
           <input type="date" value={f.due_date} onChange={set('due_date')} required />
         </label>
       </div>
@@ -96,6 +122,7 @@ export default function TransactionForm({ initial, categories, accounts, onDone 
           <label>Repetir
             <select value={f.rec} onChange={set('rec')}>
               <option value="none">Não repetir</option>
+              <option value="daily_month">Todo dia até o fim do mês</option>
               <option value="monthly">Todo mês (12 meses)</option>
               <option value="installments">Parcelado</option>
             </select>
@@ -106,6 +133,12 @@ export default function TransactionForm({ initial, categories, accounts, onDone 
             </label>
           )}
         </div>
+      )}
+      {!editing && f.rec === 'daily_month' && (
+        <small className="mut">
+          Serão gerados {dailyPreviewCount} lançamento(s) de {f.due_date.split('-').reverse().join('/')} até{' '}
+          {monthEnd(f.due_date.slice(0, 7)).split('-').reverse().join('/')}.
+        </small>
       )}
       <label className="check">
         <input type="checkbox" checked={f.paid} onChange={set('paid')} />

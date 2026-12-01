@@ -21,6 +21,10 @@ export const monthEnd = (key) => {
   const [y, m] = parts(key)
   return `${key}-${p2(new Date(y, m, 0).getDate())}`
 }
+export const addDays = (dateIso, n) => {
+  const [y, m, d] = parts(dateIso)
+  return iso(new Date(y, m - 1, d + n))
+}
 export const addMonths = (dateIso, n) => {
   const [y, m, d] = parts(dateIso)
   const last = new Date(y, m + n, 0).getDate()
