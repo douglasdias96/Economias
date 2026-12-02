@@ -16,6 +16,20 @@ function buildDailyDates(startDate) {
   return dates
 }
 
+function buildBiweeklyDates(startDate) {
+  const endKey = startDate.slice(0, 7)
+  const lastDay = monthEnd(endKey)
+  const dates = []
+  let i = 0
+  while (true) {
+    const d = addDays(startDate, i * 14)
+    if (d > lastDay) break
+    dates.push(d)
+    i += 1
+  }
+  return dates
+}
+
 export default function TransactionForm({ initial, categories, accounts, onDone }) {
   const editing = Boolean(initial?.id)
   const [f, setF] = useState({
@@ -50,8 +64,10 @@ export default function TransactionForm({ initial, categories, accounts, onDone 
         ...base, due_date: f.due_date, paid: f.paid,
         paid_at: f.paid ? initial.paid_at || today() : null
       }).eq('id', initial.id))
-    } else if (f.rec === 'daily_month') {
-      const dates = buildDailyDates(f.due_date)
+    } else if (f.rec === 'daily_month' || f.rec === 'biweekly_month') {
+      const dates = f.rec === 'biweekly_month'
+        ? buildBiweeklyDates(f.due_date)
+        : buildDailyDates(f.due_date)
       const group_id = dates.length > 1 ? crypto.randomUUID() : null
       const rows = dates.map((due_date, i) => ({
         ...base,
@@ -80,7 +96,12 @@ export default function TransactionForm({ initial, categories, accounts, onDone 
   }
 
   const cats = categories.filter((c) => c.type === f.type)
-  const dailyPreviewCount = f.rec === 'daily_month' ? buildDailyDates(f.due_date).length : 0
+  const repeatedDates =
+    f.rec === 'biweekly_month'
+      ? buildBiweeklyDates(f.due_date)
+      : f.rec === 'daily_month'
+        ? buildDailyDates(f.due_date)
+        : []
 
   return (
     <form className="card form" onSubmit={submit}>
@@ -123,6 +144,7 @@ export default function TransactionForm({ initial, categories, accounts, onDone 
             <select value={f.rec} onChange={set('rec')}>
               <option value="none">Não repetir</option>
               <option value="daily_month">Todo dia até o fim do mês</option>
+              <option value="biweekly_month">Quinzenalmente (a cada 14 dias)</option>
               <option value="monthly">Todo mês (12 meses)</option>
               <option value="installments">Parcelado</option>
             </select>
@@ -134,9 +156,9 @@ export default function TransactionForm({ initial, categories, accounts, onDone 
           )}
         </div>
       )}
-      {!editing && f.rec === 'daily_month' && (
+      {!editing && (f.rec === 'daily_month' || f.rec === 'biweekly_month') && (
         <small className="mut">
-          Serão gerados {dailyPreviewCount} lançamento(s) de {f.due_date.split('-').reverse().join('/')} até{' '}
+          Serão gerados {repeatedDates.length} lançamento(s) até{' '}
           {monthEnd(f.due_date.slice(0, 7)).split('-').reverse().join('/')}.
         </small>
       )}

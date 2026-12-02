@@ -11,9 +11,16 @@ export default function Lancamentos() {
   const { transactions, categories, accounts, loading, reload } = useData()
   const [month, setMonth] = useState(monthKey())
   const [filter, setFilter] = useState('all')
-  const [accountId, setAccountId] = useState('all')
+  const [accountId, setAccountId] = useState(null) // null = aplica CONTA CASA ao carregar
   const [editing, setEditing] = useState(null)
+  const [showTop, setShowTop] = useState(false)
   const formWrapRef = useRef(null)
+
+  useEffect(() => {
+    if (accountId !== null || accounts.length === 0) return
+    const casa = accounts.find((a) => a.name.trim().toLowerCase() === 'conta casa')
+    setAccountId(casa ? casa.id : 'all')
+  }, [accounts, accountId])
 
   useEffect(() => {
     if (!editing) return
@@ -23,14 +30,22 @@ export default function Lancamentos() {
     })
   }, [editing])
 
+  useEffect(() => {
+    const onScroll = () => setShowTop(window.scrollY > 300)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
+  const activeAccountId = accountId ?? 'all'
   const catName = (id) => categories.find((c) => c.id === id)?.name
   const accName = (id) => accounts.find((a) => a.id === id)?.name
 
   const ledger = useMemo(() => {
     const start = monthStart(month)
-    const byAcc = transactions.filter((t) => accountId === 'all' || t.account_id === accountId)
+    const byAcc = transactions.filter((t) => activeAccountId === 'all' || t.account_id === activeAccountId)
     const initialAcc = accounts
-      .filter((a) => accountId === 'all' || a.id === accountId)
+      .filter((a) => activeAccountId === 'all' || a.id === activeAccountId)
       .reduce((s, a) => s + Number(a.initial_balance), 0)
 
     const previousBalance =
@@ -64,7 +79,7 @@ export default function Lancamentos() {
 
     const days = Array.from(daysMap.values()).filter((d) => d.items.length > 0)
     return { previousBalance, endBalance: running, days }
-  }, [transactions, accounts, month, filter, accountId])
+  }, [transactions, accounts, month, filter, activeAccountId])
 
   async function toggle(t) {
     await supabase.from('transactions')
@@ -99,7 +114,7 @@ export default function Lancamentos() {
       </div>
 
       <div className="row" style={{ marginBottom: 12, alignItems: 'center' }}>
-        <select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
+        <select value={activeAccountId} onChange={(e) => setAccountId(e.target.value)}>
           <option value="all">Todas as contas</option>
           {accounts.map((a) => (
             <option key={a.id} value={a.id}>{a.name}</option>
@@ -136,7 +151,7 @@ export default function Lancamentos() {
                   <div>{t.description}</div>
                   <small className="mut">
                     {catName(t.category_id) || 'Sem categoria'}
-                    {accountId === 'all' && accName(t.account_id) ? ` · ${accName(t.account_id)}` : ''}
+                    {activeAccountId === 'all' && accName(t.account_id) ? ` · ${accName(t.account_id)}` : ''}
                     {!t.paid && t.due_date < today() ? ' · vencido' : ''}
                   </small>
                 </div>
@@ -166,6 +181,17 @@ export default function Lancamentos() {
             </div>
           </div>
         ))
+      )}
+
+      {showTop && (
+        <button
+          type="button"
+          className="scroll-top"
+          aria-label="Voltar ao topo"
+          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+        >
+          ↑ Topo
+        </button>
       )}
     </>
   )
