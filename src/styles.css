@@ -50,11 +50,16 @@ input[type=checkbox]{width:auto}
 .badge-today{background:var(--pri);color:var(--priTx);font-size:.7rem;font-weight:700;padding:2px 7px;border-radius:999px}
 .running-bal{line-height:1.2;margin-top:2px}
 .day-foot{margin-top:6px;padding-top:10px;border-top:1px dashed var(--br);font-size:.9rem}
-.scroll-top{
+.scroll-nav{
   position:fixed;
   right:16px;
   bottom:calc(72px + env(safe-area-inset-bottom));
   z-index:20;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+.scroll-btn{
   background:var(--pri);
   color:var(--priTx);
   border:0;
@@ -65,4 +70,9 @@ input[type=checkbox]{width:auto}
   font-weight:700;
   box-shadow:0 6px 18px rgba(0,0,0,.28);
   cursor:pointer;
+}
+.scroll-btn.ghost-btn{
+  background:var(--card);
+  color:var(--tx);
+  border:1px solid var(--br);
 }

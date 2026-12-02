@@ -14,6 +14,7 @@ export default function Lancamentos() {
   const [accountId, setAccountId] = useState(null) // null = aplica CONTA CASA ao carregar
   const [editing, setEditing] = useState(null)
   const [showTop, setShowTop] = useState(false)
+  const [showBottom, setShowBottom] = useState(false)
   const formWrapRef = useRef(null)
 
   useEffect(() => {
@@ -31,11 +32,20 @@ export default function Lancamentos() {
   }, [editing])
 
   useEffect(() => {
-    const onScroll = () => setShowTop(window.scrollY > 300)
+    const onScroll = () => {
+      const y = window.scrollY
+      const maxBottom = document.documentElement.scrollHeight - (y + window.innerHeight)
+      setShowTop(y > 300)
+      setShowBottom(maxBottom > 300)
+    }
     onScroll()
     window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
-  }, [])
+    window.addEventListener('resize', onScroll, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+    }
+  }, [loading, month, filter, accountId])
 
   const activeAccountId = accountId ?? 'all'
   const catName = (id) => categories.find((c) => c.id === id)?.name
@@ -183,15 +193,29 @@ export default function Lancamentos() {
         ))
       )}
 
-      {showTop && (
-        <button
-          type="button"
-          className="scroll-top"
-          aria-label="Voltar ao topo"
-          onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-        >
-          ↑ Topo
-        </button>
+      {(showTop || showBottom) && (
+        <div className="scroll-nav">
+          {showTop && (
+            <button
+              type="button"
+              className="scroll-btn"
+              aria-label="Voltar ao topo"
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+            >
+              ↑ Topo
+            </button>
+          )}
+          {showBottom && (
+            <button
+              type="button"
+              className="scroll-btn ghost-btn"
+              aria-label="Ir para o fim da página"
+              onClick={() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' })}
+            >
+              ↓ Fim
+            </button>
+          )}
+        </div>
       )}
     </>
   )
