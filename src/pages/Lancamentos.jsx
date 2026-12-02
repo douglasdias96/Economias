@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useData } from '../lib/useData'
 import MonthPicker from '../components/MonthPicker'
@@ -12,26 +12,31 @@ export default function Lancamentos() {
   const [month, setMonth] = useState(monthKey())
   const [filter, setFilter] = useState('all')
   const [accountId, setAccountId] = useState('all')
-  const [editing, setEditing] = useState(null) // null = fechado, {} = novo
+  const [editing, setEditing] = useState(null)
+  const formWrapRef = useRef(null)
+
+  useEffect(() => {
+    if (!editing) return
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+    requestAnimationFrame(() => {
+      formWrapRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    })
+  }, [editing])
 
   const catName = (id) => categories.find((c) => c.id === id)?.name
   const accName = (id) => accounts.find((a) => a.id === id)?.name
 
   const ledger = useMemo(() => {
     const start = monthStart(month)
-
-    // Filtra apenas por conta para manter o saldo real da conta selecionada
     const byAcc = transactions.filter((t) => accountId === 'all' || t.account_id === accountId)
     const initialAcc = accounts
       .filter((a) => accountId === 'all' || a.id === accountId)
       .reduce((s, a) => s + Number(a.initial_balance), 0)
 
-    // Saldo acumulado antes do 1º dia do mês selecionado
     const previousBalance =
       initialAcc +
       byAcc.filter((t) => t.due_date < start).reduce((s, t) => s + signed(t), 0)
 
-    // Ordenação cronológica dentro do mês (data de vencimento + ordem de criação)
     const monthTxs = byAcc
       .filter((t) => t.due_date.startsWith(month))
       .sort((a, b) =>
@@ -57,9 +62,7 @@ export default function Lancamentos() {
       if (matchesFilter) group.items.push(enriched)
     }
 
-    // Remove dias sem itens caso algum filtro específico esteja ativo
     const days = Array.from(daysMap.values()).filter((d) => d.items.length > 0)
-
     return { previousBalance, endBalance: running, days }
   }, [transactions, accounts, month, filter, accountId])
 
@@ -81,12 +84,19 @@ export default function Lancamentos() {
     <>
       <MonthPicker value={month} onChange={setMonth} />
 
-      {editing ? (
-        <TransactionForm initial={editing} categories={categories} accounts={accounts}
-          onDone={(saved) => { setEditing(null); if (saved) reload() }} />
-      ) : (
-        <button className="btn full" onClick={() => setEditing({})}>Novo lançamento</button>
-      )}
+      <div ref={formWrapRef}>
+        {editing ? (
+          <TransactionForm
+            key={editing.id || 'new'}
+            initial={editing}
+            categories={categories}
+            accounts={accounts}
+            onDone={(saved) => { setEditing(null); if (saved) reload() }}
+          />
+        ) : (
+          <button className="btn full" onClick={() => setEditing({})}>Novo lançamento</button>
+        )}
+      </div>
 
       <div className="row" style={{ marginBottom: 12, alignItems: 'center' }}>
         <select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
