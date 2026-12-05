@@ -11,7 +11,8 @@ export default function Lancamentos() {
   const { transactions, categories, accounts, loading, reload } = useData()
   const [month, setMonth] = useState(monthKey())
   const [filter, setFilter] = useState('all')
-  const [accountId, setAccountId] = useState(null) // null = aplica CONTA CASA ao carregar
+  const [accountId, setAccountId] = useState(null)
+  const [includePrevBalance, setIncludePrevBalance] = useState(true)
   const [editing, setEditing] = useState(null)
   const [showTop, setShowTop] = useState(false)
   const [showBottom, setShowBottom] = useState(false)
@@ -45,7 +46,7 @@ export default function Lancamentos() {
       window.removeEventListener('scroll', onScroll)
       window.removeEventListener('resize', onScroll)
     }
-  }, [loading, month, filter, accountId])
+  }, [loading, month, filter, accountId, includePrevBalance])
 
   const activeAccountId = accountId ?? 'all'
   const catName = (id) => categories.find((c) => c.id === id)?.name
@@ -58,9 +59,9 @@ export default function Lancamentos() {
       .filter((a) => activeAccountId === 'all' || a.id === activeAccountId)
       .reduce((s, a) => s + Number(a.initial_balance), 0)
 
-    const previousBalance =
-      initialAcc +
-      byAcc.filter((t) => t.due_date < start).reduce((s, t) => s + signed(t), 0)
+    const previousBalance = includePrevBalance
+      ? initialAcc + byAcc.filter((t) => t.due_date < start).reduce((s, t) => s + signed(t), 0)
+      : 0
 
     const monthTxs = byAcc
       .filter((t) => t.due_date.startsWith(month))
@@ -89,7 +90,7 @@ export default function Lancamentos() {
 
     const days = Array.from(daysMap.values()).filter((d) => d.items.length > 0)
     return { previousBalance, endBalance: running, days }
-  }, [transactions, accounts, month, filter, activeAccountId])
+  }, [transactions, accounts, month, filter, activeAccountId, includePrevBalance])
 
   async function toggle(t) {
     await supabase.from('transactions')
@@ -138,9 +139,22 @@ export default function Lancamentos() {
         ))}
       </div>
 
-      <div className="card between">
-        <span className="mut">Saldo anterior ao mês</span>
-        <b className={ledger.previousBalance < 0 ? 'neg' : ''}>{brl(ledger.previousBalance)}</b>
+      <div className="card between" style={{ gap: 12 }}>
+        <div>
+          <div className="mut">Saldo anterior ao mês</div>
+          <small className="mut">
+            {includePrevBalance ? 'Considerando meses anteriores' : 'Ignorado (apenas lançamentos do mês)'}
+          </small>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <b className={ledger.previousBalance < 0 ? 'neg' : ''}>{brl(ledger.previousBalance)}</b>
+          <button
+            type="button"
+            onClick={() => setIncludePrevBalance((v) => !v)}
+          >
+            {includePrevBalance ? 'Desconsiderar' : 'Considerar'}
+          </button>
+        </div>
       </div>
 
       {ledger.days.length === 0 ? (
