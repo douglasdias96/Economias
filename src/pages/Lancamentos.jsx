@@ -140,21 +140,18 @@ export default function Lancamentos() {
       </div>
 
       <div className="card between" style={{ gap: 12 }}>
-        <div>
-          <div className="mut">Saldo anterior ao mês</div>
-          <small className="mut">
-            {includePrevBalance ? 'Considerando meses anteriores' : 'Ignorado (apenas lançamentos do mês)'}
-          </small>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <b className={ledger.previousBalance < 0 ? 'neg' : ''}>{brl(ledger.previousBalance)}</b>
-          <button
-            type="button"
-            onClick={() => setIncludePrevBalance((v) => !v)}
-          >
-            {includePrevBalance ? 'Desconsiderar' : 'Considerar'}
-          </button>
-        </div>
+        <label className="check" style={{ margin: 0 }}>
+          <input
+            type="checkbox"
+            checked={includePrevBalance}
+            onChange={(e) => setIncludePrevBalance(e.target.checked)}
+          />
+          <span>
+            <span className="mut">Saldo anterior ao mês</span>
+            {!includePrevBalance && <small className="mut" style={{ display: 'block' }}>Somente mês atual</small>}
+          </span>
+        </label>
+        <b className={ledger.previousBalance < 0 ? 'neg' : ''}>{brl(ledger.previousBalance)}</b>
       </div>
 
       {ledger.days.length === 0 ? (
