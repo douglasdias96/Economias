@@ -3,9 +3,19 @@ import { useData } from '../lib/useData'
 import MonthPicker from '../components/MonthPicker'
 import { brl, dmy, monthEnd, monthKey, signed, today } from '../lib/format'
 
+function normText(v = '') {
+  return String(v)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase()
+}
+
 export default function Dashboard() {
   const { transactions, categories, accounts, loading } = useData()
   const [month, setMonth] = useState(monthKey())
+  const [descSelect, setDescSelect] = useState('all')
+  const [descQuery, setDescQuery] = useState('')
 
   const r = useMemo(() => {
     const inMonth = transactions.filter((t) => t.due_date.startsWith(month))
@@ -17,17 +27,45 @@ export default function Dashboard() {
     const previsto = initial + transactions
       .filter((t) => t.due_date <= monthEnd(month)).reduce((s, t) => s + signed(t), 0)
 
-    const incomes = inMonth.filter((t) => t.type === 'income')
-    const workedDays = new Set(incomes.map((t) => t.due_date)).size
-    const incomeAvgPerDay = workedDays > 0 ? total('income') / workedDays : 0
+    const allIncomes = inMonth.filter((t) => t.type === 'income')
+
+    // Descrições únicas de receitas do mês para seleção rápida
+    const descMap = new Map()
+    allIncomes.forEach((t) => {
+      const raw = (t.description || '').trim()
+      const key = normText(raw)
+      if (key && !descMap.has(key)) descMap.set(key, raw)
+    })
+    const incomeDescriptions = Array.from(descMap.entries())
+      .map(([key, label]) => ({ key, label }))
+      .sort((a, b) => a.label.localeCompare(b.label, 'pt-BR'))
+
+    const queryNorm = normText(descQuery)
+    const filteredIncomes = allIncomes.filter((t) => {
+      const tNorm = normText(t.description)
+      const matchesSelect = descSelect === 'all' || tNorm === descSelect
+      const matchesQuery = !queryNorm || tNorm.includes(queryNorm)
+      return matchesSelect && matchesQuery
+    })
+
+    const billingTotal = filteredIncomes.reduce((s, t) => s + Number(t.amount), 0)
+    const billingPaid = filteredIncomes
+      .filter((t) => t.paid)
+      .reduce((s, t) => s + Number(t.amount), 0)
+    const workedDays = new Set(filteredIncomes.map((t) => t.due_date)).size
+    const incomeAvgPerDay = workedDays > 0 ? billingTotal / workedDays : 0
 
     const byIncomeCat = {}
-    incomes.forEach((t) => {
+    allIncomes.forEach((t) => {
       const k = t.category_id || 'none'
       byIncomeCat[k] = (byIncomeCat[k] || 0) + Number(t.amount)
     })
     const incomeCats = Object.entries(byIncomeCat)
-      .map(([id, v]) => ({ name: categories.find((c) => c.id === id)?.name || 'Sem categoria', v }))
+      .map(([id, v]) => ({
+        id,
+        name: categories.find((c) => c.id === id)?.name || 'Sem categoria',
+        v
+      }))
       .sort((a, b) => b.v - a.v)
 
     const byCat = {}
@@ -40,17 +78,26 @@ export default function Dashboard() {
       .sort((a, b) => b.v - a.v)
 
     return {
-      atual, previsto, cats, incomeCats, workedDays, incomeAvgPerDay,
+      atual, previsto, cats, incomeCats, incomeDescriptions,
+      billingTotal, billingPaid, workedDays, incomeAvgPerDay,
       inc: total('income'), incPaid: total('income', true),
       exp: total('expense'), expPaid: total('expense', true),
       overdue: transactions.filter((t) => !t.paid && t.due_date < today()),
       next: transactions.filter((t) => !t.paid && t.due_date >= today()).slice(0, 5)
     }
-  }, [transactions, categories, accounts, month])
+  }, [transactions, categories, accounts, month, descSelect, descQuery])
 
   if (loading) return <p className="center">Carregando…</p>
   const max = r.cats[0]?.v || 1
   const maxIncome = r.incomeCats[0]?.v || 1
+
+  const selectedDescLabel =
+    r.incomeDescriptions.find((d) => d.key === descSelect)?.label || 'Todas as descrições'
+  const filterSummary = descQuery.trim()
+    ? descSelect === 'all'
+      ? `contendo "${descQuery.trim()}"`
+      : `${selectedDescLabel} · "${descQuery.trim()}"`
+    : selectedDescLabel
 
   return (
     <>
@@ -63,12 +110,35 @@ export default function Dashboard() {
 
       <div className="grid">
         <div className="card wide">
-          <span className="mut">Faturamento do mês</span>
-          <b className="inc">{brl(r.inc)}</b>
+          <div className="between" style={{ gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
+            <span className="mut">Faturamento do mês</span>
+            <select
+              aria-label="Filtrar faturamento por descrição"
+              value={descSelect}
+              onChange={(e) => setDescSelect(e.target.value)}
+              style={{ maxWidth: 230, padding: '6px 8px', fontSize: '.85rem' }}
+            >
+              <option value="all">Todas as descrições</option>
+              {r.incomeDescriptions.map((d) => (
+                <option key={d.key} value={d.key}>{d.label}</option>
+              ))}
+            </select>
+          </div>
+
+          <input
+            type="search"
+            placeholder="Buscar na descrição (ex.: Uber, 99, nome...)"
+            value={descQuery}
+            onChange={(e) => setDescQuery(e.target.value)}
+            style={{ marginBottom: 8, padding: '8px 10px', fontSize: '.88rem' }}
+          />
+
+          <b className="inc">{brl(r.billingTotal)}</b>
           <small className="mut">
+            {filterSummary} · recebido {brl(r.billingPaid)}
             {r.workedDays > 0
-              ? `${r.workedDays} dia(s) com ganhos · média de ${brl(r.incomeAvgPerDay)}/dia`
-              : 'Nenhum ganho lançado neste mês'}
+              ? ` · ${r.workedDays} dia(s) · média ${brl(r.incomeAvgPerDay)}/dia`
+              : ' · nenhum ganho no mês'}
           </small>
         </div>
         <div className="card">
@@ -98,7 +168,7 @@ export default function Dashboard() {
       <div className="card">
         {r.incomeCats.length === 0 && <p className="mut">Nenhuma receita neste mês.</p>}
         {r.incomeCats.map((c) => (
-          <div key={c.name} className="bar">
+          <div key={c.id} className="bar">
             <div className="between"><span>{c.name}</span><span>{brl(c.v)}</span></div>
             <i style={{ width: `${(c.v / maxIncome) * 100}%`, background: 'var(--inc)' }} />
           </div>
