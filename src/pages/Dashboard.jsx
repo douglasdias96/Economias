@@ -17,6 +17,19 @@ export default function Dashboard() {
     const previsto = initial + transactions
       .filter((t) => t.due_date <= monthEnd(month)).reduce((s, t) => s + signed(t), 0)
 
+    const incomes = inMonth.filter((t) => t.type === 'income')
+    const workedDays = new Set(incomes.map((t) => t.due_date)).size
+    const incomeAvgPerDay = workedDays > 0 ? total('income') / workedDays : 0
+
+    const byIncomeCat = {}
+    incomes.forEach((t) => {
+      const k = t.category_id || 'none'
+      byIncomeCat[k] = (byIncomeCat[k] || 0) + Number(t.amount)
+    })
+    const incomeCats = Object.entries(byIncomeCat)
+      .map(([id, v]) => ({ name: categories.find((c) => c.id === id)?.name || 'Sem categoria', v }))
+      .sort((a, b) => b.v - a.v)
+
     const byCat = {}
     inMonth.filter((t) => t.type === 'expense').forEach((t) => {
       const k = t.category_id || 'none'
@@ -27,7 +40,7 @@ export default function Dashboard() {
       .sort((a, b) => b.v - a.v)
 
     return {
-      atual, previsto, cats,
+      atual, previsto, cats, incomeCats, workedDays, incomeAvgPerDay,
       inc: total('income'), incPaid: total('income', true),
       exp: total('expense'), expPaid: total('expense', true),
       overdue: transactions.filter((t) => !t.paid && t.due_date < today()),
@@ -37,6 +50,7 @@ export default function Dashboard() {
 
   if (loading) return <p className="center">Carregando…</p>
   const max = r.cats[0]?.v || 1
+  const maxIncome = r.incomeCats[0]?.v || 1
 
   return (
     <>
@@ -48,6 +62,15 @@ export default function Dashboard() {
       <MonthPicker value={month} onChange={setMonth} />
 
       <div className="grid">
+        <div className="card wide">
+          <span className="mut">Faturamento do mês</span>
+          <b className="inc">{brl(r.inc)}</b>
+          <small className="mut">
+            {r.workedDays > 0
+              ? `${r.workedDays} dia(s) com ganhos · média de ${brl(r.incomeAvgPerDay)}/dia`
+              : 'Nenhum ganho lançado neste mês'}
+          </small>
+        </div>
         <div className="card">
           <span className="mut">Receitas</span>
           <b className="inc">{brl(r.inc)}</b>
@@ -70,6 +93,17 @@ export default function Dashboard() {
           {brl(r.overdue.reduce((s, t) => s + Math.abs(signed(t)), 0))}.
         </div>
       )}
+
+      <h3>Ganhos por categoria</h3>
+      <div className="card">
+        {r.incomeCats.length === 0 && <p className="mut">Nenhuma receita neste mês.</p>}
+        {r.incomeCats.map((c) => (
+          <div key={c.name} className="bar">
+            <div className="between"><span>{c.name}</span><span>{brl(c.v)}</span></div>
+            <i style={{ width: `${(c.v / maxIncome) * 100}%`, background: 'var(--inc)' }} />
+          </div>
+        ))}
+      </div>
 
       <h3>Despesas por categoria</h3>
       <div className="card">
